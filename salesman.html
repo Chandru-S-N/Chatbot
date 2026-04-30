@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMind AI — Salesman Dashboard</title>
+  <meta name="description" content="ShopMind AI Salesman Portal — manage products, orders, and support tickets." />
+  <link rel="stylesheet" href="css/staff.css" />
+  <link rel="stylesheet" href="css/chatbot.css?v=10" />
+</head>
+<body>
+
+<div class="staff-layout">
+
+  <!-- ── HEADER ── -->
+  <header class="staff-header">
+    <div class="header-logo">
+      <span class="header-logo-icon">🤖</span>
+      Shop<span>Mind</span> AI
+    </div>
+    <span class="header-badge badge-salesman">🏷️ Salesman Portal</span>
+    <div class="header-user">
+      <div class="header-user-avatar">🧑‍💼</div>
+      <span id="headerName">Loading…</span>
+    </div>
+    <a href="index.html" class="header-logout" style="text-decoration:none;margin-left:4px;">🛍️ Store</a>
+    <button class="header-logout" onclick="logout()">🚪 Sign Out</button>
+  </header>
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="staff-sidebar">
+    <div class="nav-section-label">Overview</div>
+    <a class="nav-item active" id="nav-stats" onclick="showSection('stats')">
+      <span class="nav-icon">📊</span> Dashboard
+    </a>
+
+    <div class="nav-section-label">Inventory</div>
+    <a class="nav-item" id="nav-products" onclick="showSection('products')">
+      <span class="nav-icon">📦</span> Products
+    </a>
+
+    <div class="nav-section-label">Orders</div>
+    <a class="nav-item" id="nav-orders" onclick="showSection('orders')">
+      <span class="nav-icon">🛒</span> All Orders
+    </a>
+
+    <div class="nav-section-label">Support</div>
+    <a class="nav-item" id="nav-tickets" onclick="showSection('tickets')">
+      <span class="nav-icon">🎫</span> Support Tickets
+      <span class="nav-badge" id="ticketsBadge" style="display:none">0</span>
+    </a>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="staff-main">
+
+    <!-- STATS SECTION -->
+    <section class="section active" id="section-stats">
+      <div class="section-header">
+        <div>
+          <div class="section-title">📊 Overview</div>
+          <div class="section-subtitle">Your key performance metrics at a glance</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadStats()">🔄 Refresh</button>
+      </div>
+
+      <div class="stats-grid" id="statsGrid">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🕐 Recent Orders</span>
+          <button class="btn btn-ghost btn-sm" onclick="showSection('orders')">View All →</button>
+        </div>
+        <div class="card-body">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody id="recentOrdersBody">
+              <tr><td colspan="4" class="empty-state" style="padding:30px;text-align:center;color:#64748b;">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS SECTION -->
+    <section class="section" id="section-products">
+      <div class="section-header">
+        <div>
+          <div class="section-title">📦 Product Manager</div>
+          <div class="section-subtitle">Edit prices, stock levels, and badges</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadProducts()">🔄 Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="filter-input" id="productSearch" placeholder="🔍 Search products…" oninput="filterProducts()" />
+        <select class="table-select" id="categoryFilter" onchange="filterProducts()">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <table class="data-table" id="productsTable">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price ($)</th>
+                <th>Orig. Price</th>
+                <th>Stock</th>
+                <th>Badge</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="productsBody">
+              <tr><td colspan="7" style="padding:30px;text-align:center;color:#64748b;">Loading products…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORDERS SECTION -->
+    <section class="section" id="section-orders">
+      <div class="section-header">
+        <div>
+          <div class="section-title">🛒 Order Monitor</div>
+          <div class="section-subtitle">All customer orders with delivery management</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadOrders()">🔄 Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="filter-input" id="orderSearch" placeholder="🔍 Search order ID or customer…" oninput="filterOrders()" />
+        <select class="table-select" id="orderStatusFilter" onchange="filterOrders()">
+          <option value="">All Statuses</option>
+          <option value="1">Placed</option>
+          <option value="2">Processing</option>
+          <option value="3">Shipped</option>
+          <option value="4">Out for Delivery</option>
+          <option value="5">Delivered</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Delivery Person</th>
+                <th>Date</th>
+                <th>Assign</th>
+              </tr>
+            </thead>
+            <tbody id="ordersBody">
+              <tr><td colspan="7" style="padding:30px;text-align:center;color:#64748b;">Loading orders…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TICKETS SECTION -->
+    <section class="section" id="section-tickets">
+      <div class="section-header">
+        <div>
+          <div class="section-title">🎫 Support Tickets</div>
+          <div class="section-subtitle">Customer escalation requests</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadTickets()">🔄 Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="filter-input" id="ticketSearch" placeholder="🔍 Search by ref or message…" oninput="filterTickets()" />
+        <select class="table-select" id="ticketStatusFilter" onchange="filterTickets()">
+          <option value="">All Statuses</option>
+          <option value="open">Open</option>
+          <option value="in_progress">In Progress</option>
+          <option value="resolved">Resolved</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Ref</th>
+                <th>Customer</th>
+                <th>Reason</th>
+                <th>Message</th>
+                <th>Status</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody id="ticketsBody">
+              <tr><td colspan="6" style="padding:30px;text-align:center;color:#64748b;">Loading tickets…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Toast container -->
+<div id="toastContainer"></div>
+
+<script>
+// ── AUTH GUARD ────────────────────────────────────────────
+const token = localStorage.getItem('sm_token');
+const user  = JSON.parse(localStorage.getItem('sm_user') || 'null');
+if (!token || !user || !['salesman','admin'].includes(user.role)) {
+  window.location.href = 'login.html';
+}
+document.getElementById('headerName').textContent = user?.name || 'Salesman';
+
+function logout() {
+  localStorage.removeItem('sm_token');
+  localStorage.removeItem('sm_user');
+  window.location.href = 'login.html';
+}
+
+const HEADERS = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+
+// ── SECTION NAV ───────────────────────────────────────────
+const SECTIONS = ['stats','products','orders','tickets'];
+
+function showSection(name) {
+  SECTIONS.forEach(s => {
+    document.getElementById('section-' + s)?.classList.toggle('active', s === name);
+    document.getElementById('nav-' + s)?.classList.toggle('active', s === name);
+  });
+  const loaders = { stats: loadStats, products: loadProducts, orders: loadOrders, tickets: loadTickets };
+  loaders[name]?.();
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+function toast(msg, type='info') {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── STATUS HELPERS ────────────────────────────────────────
+const STATUS_LABELS = ['','Placed','Processing','Shipped','Out for Delivery','Delivered'];
+const STATUS_ICONS  = ['','📋','⚙️','📦','🚚','✅'];
+function statusPill(s) {
+  return `<span class="status-pill status-${s}">${STATUS_ICONS[s]||''} ${STATUS_LABELS[s]||'Unknown'}</span>`;
+}
+function formatDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+function fmtCurrency(v) {
+  return '$' + parseFloat(v||0).toFixed(2);
+}
+
+// ── LOAD STATS ────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch('/api/salesman/stats', { headers: HEADERS });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+
+    document.getElementById('statsGrid').innerHTML = `
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#6d28d9,#7c3aed)">
+        <span class="stat-icon">📦</span>
+        <div class="stat-value">${d.total_orders}</div>
+        <div class="stat-label">Total Orders</div>
+        <span class="stat-trend up">↑ All time</span>
+      </div>
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#10b981,#059669)">
+        <span class="stat-icon">💰</span>
+        <div class="stat-value">${fmtCurrency(d.revenue)}</div>
+        <div class="stat-label">Total Revenue</div>
+        <span class="stat-trend up">↑ Cumulative</span>
+      </div>
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#f59e0b,#d97706)">
+        <span class="stat-icon">🎫</span>
+        <div class="stat-value">${d.open_tickets}</div>
+        <div class="stat-label">Open Tickets</div>
+        ${d.open_tickets > 0 ? '<span class="stat-trend down">⚠️ Needs action</span>' : '<span class="stat-trend up">✅ All clear</span>'}
+      </div>
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#ef4444,#dc2626)">
+        <span class="stat-icon">⚠️</span>
+        <div class="stat-value">${d.low_stock}</div>
+        <div class="stat-label">Low Stock Items</div>
+        ${d.low_stock > 0 ? '<span class="stat-trend down">🔴 Restock needed</span>' : '<span class="stat-trend up">✅ Stock OK</span>'}
+      </div>
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#3b82f6,#2563eb)">
+        <span class="stat-icon">👥</span>
+        <div class="stat-value">${d.total_customers}</div>
+        <div class="stat-label">Customers</div>
+        <span class="stat-trend up">↑ Registered</span>
+      </div>
+    `;
+
+    const tb = document.getElementById('recentOrdersBody');
+    if (!d.recent_orders?.length) {
+      tb.innerHTML = '<tr><td colspan="4" style="padding:30px;text-align:center;color:#64748b;">No orders yet.</td></tr>';
+    } else {
+      tb.innerHTML = d.recent_orders.map(o => `
+        <tr>
+          <td><strong>${o.id}</strong></td>
+          <td>${fmtCurrency(o.total)}</td>
+          <td>${statusPill(o.status)}</td>
+          <td>${formatDate(o.created_at || o.order_date)}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Update badge
+    const badge = document.getElementById('ticketsBadge');
+    if (d.open_tickets > 0) { badge.textContent = d.open_tickets; badge.style.display = 'flex'; }
+    else badge.style.display = 'none';
+
+  } catch(e) { toast('Failed to load stats: ' + e.message, 'error'); }
+}
+
+// ── PRODUCTS ──────────────────────────────────────────────
+let allProducts = [];
+
+async function loadProducts() {
+  try {
+    const res = await fetch('/api/salesman/products', { headers: HEADERS });
+    allProducts = await res.json();
+    if (!res.ok) throw new Error(allProducts.error);
+
+    // Populate category filter
+    const cats = [...new Set(allProducts.map(p => p.category).filter(Boolean))].sort();
+    const catFilter = document.getElementById('categoryFilter');
+    catFilter.innerHTML = '<option value="">All Categories</option>' +
+      cats.map(c => `<option>${c}</option>`).join('');
+
+    renderProducts(allProducts);
+  } catch(e) { toast('Failed to load products: ' + e.message, 'error'); }
+}
+
+function renderProducts(list) {
+  const tb = document.getElementById('productsBody');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="7" style="padding:40px;text-align:center;color:#64748b;">No products found.</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(p => {
+    const badgeOpts = ['<option value="">None</option>','sale','new','hot','featured']
+      .map(b => `<option value="${b === '<option value="">None</option>' ? '' : b}" ${p.badge === b ? 'selected' : ''}>${b === '<option value="">None</option>' ? 'None' : b}</option>`)
+      .join('');
+    const lowStock = p.stock < 20 ? 'color:#ef4444;font-weight:700' : '';
+    return `
+      <tr id="prow-${p.id}">
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:1.4rem">${p.emoji||'📦'}</span>
+            <div>
+              <div style="font-weight:600;font-size:.85rem">${p.name}</div>
+              ${p.badge ? `<span class="status-pill status-3" style="font-size:.62rem;margin-top:2px">${p.badge}</span>` : ''}
+            </div>
+          </div>
+        </td>
+        <td style="color:#64748b;font-size:.8rem">${p.category||'—'}</td>
+        <td><input class="table-input" type="number" step="0.01" min="0" value="${parseFloat(p.price||0).toFixed(2)}" id="price-${p.id}" /></td>
+        <td><input class="table-input" type="number" step="0.01" min="0" value="${p.original_price ? parseFloat(p.original_price).toFixed(2) : ''}" id="origprice-${p.id}" placeholder="—" /></td>
+        <td><input class="table-input" type="number" min="0" value="${p.stock||0}" id="stock-${p.id}" style="${lowStock}" /></td>
+        <td>
+          <select class="table-select" id="badge-${p.id}">
+            <option value="">None</option>
+            <option value="sale" ${p.badge==='sale'?'selected':''}>sale</option>
+            <option value="new" ${p.badge==='new'?'selected':''}>new</option>
+            <option value="hot" ${p.badge==='hot'?'selected':''}>hot</option>
+            <option value="featured" ${p.badge==='featured'?'selected':''}>featured</option>
+          </select>
+        </td>
+        <td>
+          <button class="btn btn-success btn-sm" onclick="saveProduct(${p.id})">💾 Save</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function filterProducts() {
+  const q = document.getElementById('productSearch').value.toLowerCase();
+  const cat = document.getElementById('categoryFilter').value;
+  const filtered = allProducts.filter(p =>
+    (!q || p.name.toLowerCase().includes(q) || (p.category||'').toLowerCase().includes(q)) &&
+    (!cat || p.category === cat)
+  );
+  renderProducts(filtered);
+}
+
+async function saveProduct(id) {
+  const price        = parseFloat(document.getElementById(`price-${id}`).value);
+  const original_price = parseFloat(document.getElementById(`origprice-${id}`).value) || null;
+  const stock        = parseInt(document.getElementById(`stock-${id}`).value);
+  const badge        = document.getElementById(`badge-${id}`).value;
+
+  try {
+    const res = await fetch(`/api/salesman/product/${id}`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ price, stock, badge, original_price })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+    toast('Product updated successfully!', 'success');
+    // Update local list
+    const idx = allProducts.findIndex(p => p.id === id);
+    if (idx > -1) Object.assign(allProducts[idx], { price, stock, badge, original_price });
+  } catch(e) { toast('Failed: ' + e.message, 'error'); }
+}
+
+// ── ORDERS ────────────────────────────────────────────────
+let allOrders = [];
+let deliveryStaff = [];
+
+async function loadOrders() {
+  try {
+    const [ordRes, staffRes] = await Promise.all([
+      fetch('/api/salesman/orders', { headers: HEADERS }),
+      fetch('/api/salesman/delivery-staff', { headers: HEADERS })
+    ]);
+    allOrders    = await ordRes.json();
+    deliveryStaff = await staffRes.json();
+    renderOrders(allOrders);
+  } catch(e) { toast('Failed to load orders: ' + e.message, 'error'); }
+}
+
+function renderOrders(list) {
+  const tb = document.getElementById('ordersBody');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="7" style="padding:40px;text-align:center;color:#64748b;">No orders found.</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(o => {
+    const staffOptions = deliveryStaff.map(d =>
+      `<option value="${d.id}" ${o.delivery_person_id === d.id ? 'selected' : ''}>${d.name}</option>`
+    ).join('');
+    return `
+      <tr>
+        <td><strong>${o.id}</strong></td>
+        <td>
+          <div style="font-size:.82rem">${o.customer_name || '<span style="color:#64748b">Guest</span>'}</div>
+          ${o.customer_email ? `<div style="color:#64748b;font-size:.72rem">${o.customer_email}</div>` : ''}
+        </td>
+        <td>${fmtCurrency(o.total)}</td>
+        <td>${statusPill(o.status)}</td>
+        <td>
+          ${o.delivery_name
+            ? `<span style="color:#10b981;font-size:.82rem">🚚 ${o.delivery_name}</span>`
+            : '<span style="color:#64748b;font-size:.78rem">Unassigned</span>'
+          }
+        </td>
+        <td style="font-size:.78rem;color:#64748b">${formatDate(o.created_at || o.order_date)}</td>
+        <td>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select class="table-select" id="assign-${o.id}" style="font-size:.75rem;padding:4px 8px">
+              <option value="">— Assign —</option>
+              ${staffOptions}
+            </select>
+            <button class="btn btn-amber btn-sm" onclick="assignDelivery('${o.id}')">✅</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function filterOrders() {
+  const q  = document.getElementById('orderSearch').value.toLowerCase();
+  const st = document.getElementById('orderStatusFilter').value;
+  const filtered = allOrders.filter(o =>
+    (!q || o.id.toLowerCase().includes(q) || (o.customer_name||'').toLowerCase().includes(q)) &&
+    (!st || String(o.status) === st)
+  );
+  renderOrders(filtered);
+}
+
+async function assignDelivery(orderId) {
+  const personId = document.getElementById(`assign-${orderId}`).value;
+  if (!personId) { toast('Please select a delivery person', 'info'); return; }
+  try {
+    const res = await fetch('/api/salesman/assign-delivery', {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ orderId, deliveryPersonId: personId })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+    toast('Delivery person assigned!', 'success');
+    loadOrders();
+  } catch(e) { toast('Failed: ' + e.message, 'error'); }
+}
+
+// ── TICKETS ───────────────────────────────────────────────
+let allTickets = [];
+
+async function loadTickets() {
+  try {
+    const res = await fetch('/api/support-tickets', { headers: HEADERS });
+    allTickets = await res.json();
+    if (!res.ok) throw new Error(allTickets.error);
+    renderTickets(allTickets);
+  } catch(e) { toast('Failed to load tickets: ' + e.message, 'error'); }
+}
+
+function renderTickets(list) {
+  const tb = document.getElementById('ticketsBody');
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="6" style="padding:40px;text-align:center;color:#64748b;">No tickets yet. 🎉</td></tr>';
+    return;
+  }
+  tb.innerHTML = list.map(t => `
+    <tr>
+      <td><strong style="color:#a78bfa">${t.ticket_ref}</strong></td>
+      <td>
+        <div style="font-size:.82rem">${t.user_name || 'Anonymous'}</div>
+        ${t.user_email ? `<div style="color:#64748b;font-size:.72rem">${t.user_email}</div>` : ''}
+      </td>
+      <td style="font-size:.8rem;color:#94a3b8">${t.reason||'General inquiry'}</td>
+      <td style="max-width:240px">
+        <div style="font-size:.8rem;color:#334155;white-space:pre-wrap;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${t.message}</div>
+      </td>
+      <td><span class="status-pill ticket-${t.status}">${t.status.replace('_',' ')}</span></td>
+      <td style="font-size:.75rem;color:#64748b">${formatDate(t.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+function filterTickets() {
+  const q  = document.getElementById('ticketSearch').value.toLowerCase();
+  const st = document.getElementById('ticketStatusFilter').value;
+  const filtered = allTickets.filter(t =>
+    (!q || t.ticket_ref.toLowerCase().includes(q) || t.message.toLowerCase().includes(q)) &&
+    (!st || t.status === st)
+  );
+  renderTickets(filtered);
+}
+
+// ── INIT ──────────────────────────────────────────────────
+loadStats();
+</script>
+
+<!-- ===== CHATBOT WIDGET ===== -->
+<div id="shopmind-widget">
+  <div class="proactive-popup" id="proactivePopup">
+    <div class="proactive-top">
+      <div class="proactive-avatar">🤖</div><div class="proactive-msg">Need insights on inventory or revenue?</div>
+    </div>
+    <div class="proactive-actions">
+      <button class="proactive-yes" id="proactiveYes">Yes, help me!</button>
+      <button class="proactive-no" onclick="document.getElementById('proactivePopup').classList.remove('show')">No thanks</button>
+    </div>
+  </div>
+  <button class="chat-fab" id="chatFab" aria-label="Open ShopMind AI Chat"><span class="fab-icon">🤖</span><span class="fab-notif" id="fabNotif">1</span></button>
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+      <div class="chat-header-top">
+        <div class="bot-identity">
+          <div class="bot-avatar">🤖</div>
+          <div><div class="bot-name">ShopMind Sales AI</div><div class="bot-status">Online</div></div>
+        </div>
+        </div>
+      </div>
+      <div class="persona-selector" style="display:none">
+        <button class="persona-chip active" data-persona="quick">⚡ Quick Help</button>
+      </div>
+    </div>
+    <div id="chatBody" style="display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;position:relative">
+      <div class="chat-messages" id="messagesContainer"></div>
+      <div class="quick-replies" id="quickReplies"></div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <button class="input-btn voice-btn" id="voiceBtn" title="Click to speak">🎙️</button>
+          <textarea class="chat-input" id="chatInput" placeholder="Ask about product stock, orders, or stats..." rows="1"></textarea>
+          <button class="input-btn send-btn" id="sendBtn" title="Send message">➤</button>
+        </div>
+        <div class="input-footer">
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="js/gemini.js?v=9"></script>
+<script src="js/voice.js?v=9"></script>
+<script src="js/proactive.js?v=9"></script>
+<script src="js/chatbot.js?v=11"></script>
+
+</body>
+</html>

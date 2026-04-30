@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMind AI — Admin Console</title>
+  <meta name="description" content="ShopMind AI Admin — live conversations, orders, users, tickets, products, and bot analytics." />
+  <link rel="stylesheet" href="css/admin.css" />
+  <link rel="stylesheet" href="css/chatbot.css?v=10" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script>
+    // Auth guard — admin only
+    (function() {
+      var u = JSON.parse(localStorage.getItem('sm_user') || 'null');
+      var t = localStorage.getItem('sm_token');
+      if (!u || !t || u.role !== 'admin') window.location.replace('login.html');
+    })();
+  </script>
+  <style>
+    /* ── Extra styles for new sections ── */
+    .section { display:none }
+    .section.active { display:block; animation: fadeIn .22s ease }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(6px) } to { opacity:1; transform:none } }
+
+    /* Data table */
+    .admin-table-wrap { overflow-x:auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
+    .admin-table { width:100%; border-collapse:collapse; font-size:.83rem; min-width: 600px; }
+    .admin-table th { text-align:left; padding:11px 16px; font-size:.67rem; font-weight:700; text-transform:uppercase; letter-spacing:.5px; color:#475569; border-bottom:1px solid rgba(0,0,0,.06); background:rgba(0,0,0,.02); }
+    .admin-table td { padding:11px 16px; border-bottom:1px solid rgba(0,0,0,.05); vertical-align:middle; color:#0f172a; }
+    .admin-table tr:last-child td { border-bottom:none; }
+    .admin-table tr:hover td { background:rgba(0,0,0,.025); }
+
+    /* Status pills */
+    .pill { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; border-radius:99px; font-size:.69rem; font-weight:700; }
+    .pill-1  { background:rgba(100,116,139,.15); color:#94a3b8; }
+    .pill-2  { background:rgba(59,130,246,.15); color:#3b82f6; }
+    .pill-3  { background:rgba(245,158,11,.15); color:#f59e0b; }
+    .pill-4  { background:rgba(6,182,212,.15); color:#06b6d4; }
+    .pill-5  { background:rgba(16,185,129,.15); color:#10b981; }
+    .pill-open        { background:rgba(59,130,246,.15); color:#3b82f6; }
+    .pill-in_progress { background:rgba(245,158,11,.15); color:#f59e0b; }
+    .pill-resolved    { background:rgba(16,185,129,.15); color:#10b981; }
+    .pill-admin    { background:rgba(109,40,217,.2); color:#a78bfa; }
+    .pill-salesman { background:rgba(245,158,11,.15); color:#f59e0b; }
+    .pill-delivery { background:rgba(16,185,129,.15); color:#10b981; }
+    .pill-customer { background:rgba(59,130,246,.08); color:#3b82f6; }
+    
+    .status-active { background:rgba(16,185,129,.15); color:#10b981; }
+    .status-pending { background:rgba(245,158,11,.15); color:#f59e0b; }
+    .status-rejected { background:rgba(239,68,68,.15); color:#ef4444; }
+
+    /* Section card */
+    .s-card { background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; margin-bottom:22px; }
+    .s-card-header { display:flex; align-items:center; justify-content:space-between; padding:16px 22px; border-bottom:1px solid var(--border); }
+    .s-card-title { font-weight:700; font-size:.95rem; }
+
+    /* Filter bar */
+    .filter-row { display:flex; gap:10px; margin-bottom:18px; flex-wrap:wrap; }
+    .filter-input { flex:1; min-width:200px; background:var(--card); border:1px solid var(--border); color:var(--text); border-radius:10px; padding:9px 14px; font-size:.84rem; font-family:inherit; }
+    .filter-input:focus { outline:none; border-color:#6c63ff; }
+    .filter-input::placeholder { color:#475569; }
+    .filter-sel { background:var(--card); border:1px solid var(--border); color:var(--text2); border-radius:10px; padding:9px 12px; font-size:.82rem; font-family:inherit; cursor:pointer; }
+
+    /* Inline actions */
+    .act-btn { padding:5px 12px; border-radius:8px; font-size:.74rem; font-weight:600; cursor:pointer; border:none; font-family:inherit; transition:.15s; }
+    .act-btn-red { background:rgba(239,68,68,.1); color:#ef4444; border:1px solid rgba(239,68,68,.2); }
+    .act-btn-red:hover { background:rgba(239,68,68,.2); }
+    .act-btn-green { background:rgba(16,185,129,.1); color:#10b981; border:1px solid rgba(16,185,129,.2); }
+    .act-btn-green:hover { background:rgba(16,185,129,.2); }
+    .act-btn-purple { background:rgba(99,102,241,.1); color:#6366f1; border:1px solid rgba(99,102,241,.2); }
+    .act-btn-purple:hover { background:rgba(99,102,241,.2); }
+    .act-sel { background:var(--card2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:4px 8px; font-size:.76rem; font-family:inherit; cursor:pointer; }
+
+    /* Toast */
+    #toast { position:fixed; bottom:24px; right:24px; background:#fff; border:1px solid rgba(0,0,0,.09); color:#0f172a; padding:12px 18px; border-radius:12px; font-size:.84rem; font-weight:500; box-shadow:0 8px 24px rgba(0,0,0,.1); display:none; z-index:9999; }
+    #toast.show { display:flex; align-items:center; gap:10px; animation:fadeIn .2s ease; }
+
+    /* Chat transcript modal */
+    #transcriptModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); backdrop-filter:blur(4px); z-index:1000; align-items:center; justify-content:center; }
+    #transcriptModal.open { display:flex; }
+    .modal-box { background:var(--card); border:1px solid var(--border); border-radius:20px; width:620px; max-width:94vw; max-height:82vh; display:flex; flex-direction:column; overflow:hidden; }
+    .modal-header { display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--border); }
+    .modal-body { overflow-y:auto; padding:18px 22px; flex:1; display:flex; flex-direction:column; gap:10px; }
+    .msg-user { align-self:flex-end; background:rgba(108,99,255,.15); border:1px solid rgba(108,99,255,.2); border-radius:14px 14px 4px 14px; padding:9px 14px; max-width:80%; font-size:.83rem; color:#0f172a; }
+    .msg-bot  { align-self:flex-start; background:rgba(0,0,0,.04); border:1px solid rgba(0,0,0,.07); border-radius:14px 14px 14px 4px; padding:9px 14px; max-width:80%; font-size:.83rem; color:#334155; }
+    .msg-ts { font-size:.67rem; color:#475569; margin-top:3px; }
+  </style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<aside class="admin-sidebar">
+  <div class="admin-logo">ShopMind</div>
+  <div class="admin-logo-sub">AI Admin Console</div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Overview</div>
+    <a class="nav-item active" id="nav-dashboard" onclick="nav('dashboard')">
+      <span class="nav-icon">📊</span> Dashboard
+    </a>
+    <a class="nav-item" id="nav-conversations" onclick="nav('conversations')">
+      <span class="nav-icon">💬</span> Conversations
+      <span class="nav-badge" id="convBadge">—</span>
+    </a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">E-Commerce</div>
+    <a class="nav-item" id="nav-orders" onclick="nav('orders')">
+      <span class="nav-icon">🛒</span> Orders
+    </a>
+    <a class="nav-item" id="nav-products" onclick="nav('products')">
+      <span class="nav-icon">📦</span> Products
+    </a>
+    <a class="nav-item" id="nav-tickets" onclick="nav('tickets')">
+      <span class="nav-icon">🎫</span> Support Tickets
+      <span class="nav-badge" id="ticketBadge" style="display:none">0</span>
+    </a>
+  </div>
+
+  <div class="nav-section">
+    <div class="nav-section-label">Management</div>
+    <a class="nav-item" id="nav-users" onclick="nav('users')">
+      <span class="nav-icon">👥</span> Users
+    </a>
+  </div>
+
+  <div class="sidebar-footer">
+    <a class="sidebar-link" href="index.html">← Back to Store</a>
+    <a class="sidebar-link" href="salesman.html">🏷️ Salesman Portal</a>
+    <a class="sidebar-link" href="delivery.html">🚚 Delivery Portal</a>
+    <a class="sidebar-link" href="#" onclick="adminLogout()">🚪 Logout</a>
+  </div>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<main class="admin-main">
+
+  <!-- ── DASHBOARD ── -->
+  <section class="section active" id="section-dashboard">
+    <div class="page-header">
+      <div>
+        <h1 class="page-title">Dashboard</h1>
+        <p class="page-subtitle"><span class="live-dot">Live</span> &nbsp;· Last updated: <span id="lastUpdated"></span></p>
+      </div>
+      <div class="header-actions">
+        <button class="admin-btn primary" onclick="loadDashboard()">🔄 Refresh</button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card purple">
+        <div class="stat-top"><span class="stat-icon">📦</span></div>
+        <div class="stat-value" id="ds-orders">—</div>
+        <div class="stat-label">Total Orders</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-top"><span class="stat-icon">💰</span></div>
+        <div class="stat-value" id="ds-revenue">—</div>
+        <div class="stat-label">Total Revenue</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-top"><span class="stat-icon">🎫</span></div>
+        <div class="stat-value" id="ds-tickets">—</div>
+        <div class="stat-label">Open Tickets</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="stat-top"><span class="stat-icon">👥</span></div>
+        <div class="stat-value" id="ds-customers">—</div>
+        <div class="stat-label">Customers</div>
+      </div>
+    </div>
+
+    <div class="charts-row">
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div>
+            <div class="chart-card-title">Orders by Status</div>
+            <div class="chart-card-sub">Distribution across all order stages</div>
+          </div>
+        </div>
+        <div class="chart-container"><canvas id="orderStatusChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-card-header">
+          <div>
+            <div class="chart-card-title">Ticket Status</div>
+            <div class="chart-card-sub">Support queue snapshot</div>
+          </div>
+        </div>
+        <div class="chart-container" style="height:180px"><canvas id="ticketChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="s-card">
+      <div class="s-card-header">
+        <span class="s-card-title">🕐 Recent Orders</span>
+        <button class="act-btn act-btn-purple" onclick="nav('orders')">View All →</button>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Order ID</th><th>Customer</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody id="ds-recent-orders"><tr><td colspan="5" style="text-align:center;padding:24px;color:#475569">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── CONVERSATIONS ── -->
+  <section class="section" id="section-conversations">
+    <div class="page-header">
+      <div><h1 class="page-title">Conversations</h1><p class="page-subtitle">All chat history from all sessions</p></div>
+      <div class="header-actions">
+        <button class="admin-btn primary" onclick="loadConversations()">🔄 Refresh</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <input class="filter-input" id="convSearch" placeholder="🔍 Search messages…" oninput="filterConvs()" />
+      <select class="filter-sel" id="convRoleFilter" onchange="filterConvs()">
+        <option value="">All Roles</option>
+        <option value="user">User</option>
+        <option value="model">AI</option>
+      </select>
+    </div>
+    <div class="s-card">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Session</th><th>Role</th><th>Message</th><th>Time</th><th>Action</th></tr></thead>
+          <tbody id="convBody"><tr><td colspan="5" style="text-align:center;padding:30px;color:#475569">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── ORDERS ── -->
+  <section class="section" id="section-orders">
+    <div class="page-header">
+      <div><h1 class="page-title">Orders</h1><p class="page-subtitle">All customer orders with full detail</p></div>
+      <div class="header-actions">
+        <button class="admin-btn primary" onclick="loadOrders()">🔄 Refresh</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <input class="filter-input" id="orderSearch" placeholder="🔍 Search order ID or customer…" oninput="filterOrders()" />
+      <select class="filter-sel" id="orderStatusFilter" onchange="filterOrders()">
+        <option value="">All Statuses</option>
+        <option value="1">Placed</option><option value="2">Processing</option>
+        <option value="3">Shipped</option><option value="4">Out for Delivery</option>
+        <option value="5">Delivered</option>
+      </select>
+    </div>
+    <div class="s-card">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Order ID</th><th>Customer</th><th>Total</th><th>Status</th><th>Delivery Person</th><th>Coupon</th><th>Date</th><th>Update</th></tr></thead>
+          <tbody id="ordersBody"><tr><td colspan="8" style="text-align:center;padding:30px;color:#475569">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── PRODUCTS ── -->
+  <section class="section" id="section-products">
+    <div class="page-header">
+      <div><h1 class="page-title">Products</h1><p class="page-subtitle">Inventory management — edit inline</p></div>
+      <div class="header-actions">
+        <button class="admin-btn primary" onclick="loadProducts()">🔄 Refresh</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <input class="filter-input" id="prodSearch" placeholder="🔍 Search products…" oninput="filterProds()" />
+      <select class="filter-sel" id="prodCatFilter" onchange="filterProds()">
+        <option value="">All Categories</option>
+      </select>
+    </div>
+    <div class="s-card">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Orig. Price</th><th>Stock</th><th>Badge</th><th>Save</th></tr></thead>
+          <tbody id="prodsBody"><tr><td colspan="7" style="text-align:center;padding:30px;color:#475569">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── TICKETS ── -->
+  <section class="section" id="section-tickets">
+    <div class="page-header">
+      <div><h1 class="page-title">Support Tickets</h1><p class="page-subtitle">Customer escalations from the AI chat</p></div>
+      <div class="header-actions">
+        <button class="admin-btn primary" onclick="loadTickets()">🔄 Refresh</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <input class="filter-input" id="ticketSearch" placeholder="🔍 Search by ref or message…" oninput="filterTickets()" />
+      <select class="filter-sel" id="ticketStatusFilter" onchange="filterTickets()">
+        <option value="">All</option><option value="open">Open</option>
+        <option value="in_progress">In Progress</option><option value="resolved">Resolved</option>
+      </select>
+    </div>
+    <div class="s-card">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Ref</th><th>Customer</th><th>Reason</th><th>Message</th><th>Status</th><th>Created</th><th>Update</th></tr></thead>
+          <tbody id="ticketsBody"><tr><td colspan="7" style="text-align:center;padding:30px;color:#475569">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── USERS ── -->
+  <section class="section" id="section-users">
+    <div class="page-header">
+      <div><h1 class="page-title">Users</h1><p class="page-subtitle">All registered accounts</p></div>
+      <div class="header-actions">
+        <button class="admin-btn primary" onclick="loadUsers()">🔄 Refresh</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <input class="filter-input" id="userSearch" placeholder="🔍 Search by name or email…" oninput="filterUsers()" />
+      <select class="filter-sel" id="userRoleFilter" onchange="filterUsers()">
+        <option value="">All Roles</option>
+        <option value="customer">Customer</option><option value="salesman">Salesman</option>
+        <option value="delivery">Delivery</option><option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="s-card">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
+          <tbody id="usersBody"><tr><td colspan="6" style="text-align:center;padding:30px;color:#475569">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Chat transcript modal -->
+<div id="transcriptModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <strong id="modalTitle">Transcript</strong>
+      <button class="act-btn act-btn-red" onclick="closeModal()">✕ Close</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const TOKEN   = localStorage.getItem('sm_token');
+const HEADERS = { 'Content-Type':'application/json', 'Authorization':'Bearer '+TOKEN };
+const adminUser = JSON.parse(localStorage.getItem('sm_user') || '{}');
+
+document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+
+function adminLogout() {
+  localStorage.removeItem('sm_token');
+  localStorage.removeItem('sm_user');
+  window.location.href = 'login.html';
+}
+
+// ── TOAST ──────────────────────────────────────────────────
+function toast(msg, color='#10b981') {
+  const el = document.getElementById('toast');
+  el.innerHTML = `<span style="color:${color}">${msg}</span>`;
+  el.className = 'show';
+  setTimeout(()=>{ el.className=''; }, 3200);
+}
+
+// ── NAVIGATION ─────────────────────────────────────────────
+const SECTIONS = ['dashboard','conversations','orders','products','tickets','users'];
+function nav(name) {
+  SECTIONS.forEach(s => {
+    document.getElementById('section-'+s)?.classList.toggle('active', s===name);
+    document.getElementById('nav-'+s)?.classList.toggle('active', s===name);
+  });
+  const loaders = {
+    dashboard: loadDashboard,
+    conversations: loadConversations,
+    orders: loadOrders,
+    products: loadProducts,
+    tickets: loadTickets,
+    users: loadUsers
+  };
+  loaders[name]?.();
+}
+
+// ── HELPERS ────────────────────────────────────────────────
+const STATUS_LABELS = ['','Placed','Processing','Shipped','Out for Delivery','Delivered'];
+const STATUS_ICONS  = ['','📋','⚙️','📦','🚚','✅'];
+function statusPill(s) {
+  return `<span class="pill pill-${s}">${STATUS_ICONS[s]||''} ${STATUS_LABELS[s]||'?'}</span>`;
+}
+function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—'; }
+function fmtCur(v)  { return '$'+parseFloat(v||0).toFixed(2); }
+function escHtml(t) { return (t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function truncate(t,n=80) { return t && t.length>n ? t.slice(0,n)+'…' : (t||''); }
+
+// ── CHARTS ────────────────────────────────────────────────
+let chartOrderStatus, chartTicket;
+function buildCharts(orderStats, ticketStats) {
+  const copts = (extra={}) => ({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{ backgroundColor:'#ffffff', titleColor:'#0f172a', bodyColor:'#334155', borderColor:'rgba(0,0,0,.1)', borderWidth:1 } },
+    ...extra
+  });
+
+  // Order Status bar
+  const ctx1 = document.getElementById('orderStatusChart')?.getContext('2d');
+  if (ctx1) {
+    if (chartOrderStatus) chartOrderStatus.destroy();
+    chartOrderStatus = new Chart(ctx1, {
+      type:'bar',
+      data:{
+        labels: STATUS_LABELS.slice(1),
+        datasets:[{ label:'Orders', data:orderStats, backgroundColor:['rgba(100,116,139,.5)','rgba(59,130,246,.5)','rgba(245,158,11,.5)','rgba(6,182,212,.5)','rgba(16,185,129,.5)'], borderColor:['#64748b','#3b82f6','#f59e0b','#06b6d4','#10b981'], borderWidth:2, borderRadius:6 }]
+      },
+      options:{ ...copts(), scales:{ x:{grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#475569',font:{size:11}}}, y:{grid:{color:'rgba(0,0,0,.04)'},ticks:{color:'#475569',font:{size:11},stepSize:1}} } }
+    });
+  }
+
+  // Ticket donut
+  const ctx2 = document.getElementById('ticketChart')?.getContext('2d');
+  if (ctx2) {
+    if (chartTicket) chartTicket.destroy();
+    chartTicket = new Chart(ctx2, {
+      type:'doughnut',
+      data:{ labels:['Open','In Progress','Resolved'], datasets:[{ data:[ticketStats.open||0,ticketStats.in_progress||0,ticketStats.resolved||0], backgroundColor:['rgba(59,130,246,.6)','rgba(245,158,11,.6)','rgba(16,185,129,.6)'], borderColor:['#3b82f6','#f59e0b','#10b981'], borderWidth:2, hoverOffset:6 }] },
+      options:{ ...copts(), cutout:'60%' }
+    });
+  }
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────
+async function loadDashboard() {
+  document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+  try {
+    const [statsRes, ordersRes, ticketsRes] = await Promise.all([
+      fetch('/api/salesman/stats', { headers:HEADERS }),
+      fetch('/api/salesman/orders', { headers:HEADERS }),
+      fetch('/api/support-tickets', { headers:HEADERS })
+    ]);
+    const stats   = await statsRes.json();
+    const orders  = await ordersRes.json();
+    const tickets = await ticketsRes.json();
+
+    document.getElementById('ds-orders').textContent    = stats.total_orders || 0;
+    document.getElementById('ds-revenue').textContent   = fmtCur(stats.revenue);
+    document.getElementById('ds-tickets').textContent   = stats.open_tickets || 0;
+    document.getElementById('ds-customers').textContent = stats.total_customers || 0;
+
+    // Ticket badge
+    const tb = document.getElementById('ticketBadge');
+    if (stats.open_tickets > 0) { tb.textContent = stats.open_tickets; tb.style.display='flex'; }
+
+    // Conv badge
+    const [chatsRes] = await Promise.all([fetch('/api/admin/chats', {headers:HEADERS})]);
+    const chats = await chatsRes.json();
+    document.getElementById('convBadge').textContent = Array.isArray(chats) ? chats.length : '?';
+
+    // Compute order stats by status
+    const statusCounts = [0,0,0,0,0];
+    orders.forEach(o => { if(o.status>=1&&o.status<=5) statusCounts[o.status-1]++; });
+    const ticketStatus = { open:0, in_progress:0, resolved:0 };
+    tickets.forEach(t => { if(ticketStatus[t.status]!==undefined) ticketStatus[t.status]++; });
+    buildCharts(statusCounts, ticketStatus);
+
+    // Recent orders
+    const tb2 = document.getElementById('ds-recent-orders');
+    const recent = orders.slice(0,6);
+    tb2.innerHTML = recent.length ? recent.map(o=>`
+      <tr>
+        <td><strong>${o.id}</strong></td>
+        <td>${o.customer_name||'<span style="color:#475569">Guest</span>'}</td>
+        <td>${fmtCur(o.total)}</td>
+        <td>${statusPill(o.status)}</td>
+        <td style="color:#64748b;font-size:.78rem">${fmtDate(o.created_at||o.order_date)}</td>
+      </tr>`).join('') : '<tr><td colspan="5" style="text-align:center;padding:20px;color:#475569">No orders yet.</td></tr>';
+  } catch(e) { toast('Dashboard load failed: '+e.message,'#ef4444'); }
+}
+
+// ── CONVERSATIONS ──────────────────────────────────────────
+let allConvs = [];
+async function loadConversations() {
+  try {
+    const res = await fetch('/api/admin/chats', { headers:HEADERS });
+    allConvs  = await res.json();
+    if (!res.ok) throw new Error(allConvs.error);
+    renderConvs(allConvs);
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+function renderConvs(list) {
+  const tb = document.getElementById('convBody');
+  if (!list.length) { tb.innerHTML='<tr><td colspan="5" style="text-align:center;padding:30px;color:#475569">No messages yet.</td></tr>'; return; }
+  tb.innerHTML = list.map(c=>`
+    <tr>
+      <td style="font-size:.75rem;color:#64748b;max-width:120px;overflow:hidden;text-overflow:ellipsis">${escHtml(c.session_id||'anon')}</td>
+      <td><span class="pill ${c.role==='user'?'pill-2':'pill-5'}">${c.role==='user'?'👤 User':'🤖 AI'}</span></td>
+      <td style="max-width:320px"><div style="white-space:pre-wrap;word-break:break-word;font-size:.8rem;color:#334155">${escHtml(truncate(c.message,120))}</div></td>
+      <td style="font-size:.75rem;color:#475569">${fmtDate(c.timestamp)}</td>
+      <td><button class="act-btn act-btn-purple" onclick="viewMsg(${c.id})">View</button></td>
+    </tr>`).join('');
+}
+function filterConvs() {
+  const q  = document.getElementById('convSearch').value.toLowerCase();
+  const rf = document.getElementById('convRoleFilter').value;
+  renderConvs(allConvs.filter(c=>
+    (!q || c.message?.toLowerCase().includes(q) || c.session_id?.toLowerCase().includes(q)) &&
+    (!rf || c.role===rf)
+  ));
+}
+function viewMsg(id) {
+  const c = allConvs.find(x=>x.id===id);
+  if (!c) return;
+  document.getElementById('modalTitle').textContent = `Message — ${c.role==='user'?'Customer':'AI'} · ${fmtDate(c.timestamp)}`;
+  document.getElementById('modalBody').innerHTML = `
+    <div class="${c.role==='user'?'msg-user':'msg-bot'}" style="max-width:100%">
+      ${escHtml(c.message||'')}
+      <div class="msg-ts">${c.timestamp ? new Date(c.timestamp).toLocaleString() : ''}</div>
+    </div>`;
+  document.getElementById('transcriptModal').classList.add('open');
+}
+function closeModal() { document.getElementById('transcriptModal').classList.remove('open'); }
+document.getElementById('transcriptModal').addEventListener('click', e=>{ if(e.target===e.currentTarget) closeModal(); });
+
+// ── ORDERS ────────────────────────────────────────────────
+let allOrders = [];
+async function loadOrders() {
+  try {
+    const res = await fetch('/api/salesman/orders', { headers:HEADERS });
+    allOrders = await res.json();
+    if (!res.ok) throw new Error(allOrders.error);
+    renderOrders(allOrders);
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+function renderOrders(list) {
+  const tb = document.getElementById('ordersBody');
+  if (!list.length) { tb.innerHTML='<tr><td colspan="8" style="text-align:center;padding:30px;color:#475569">No orders.</td></tr>'; return; }
+  tb.innerHTML = list.map(o=>`
+    <tr>
+      <td><strong>${o.id}</strong></td>
+      <td>
+        <div style="font-size:.82rem">${o.customer_name||'<span style="color:#475569">Guest</span>'}</div>
+        ${o.customer_email?`<div style="color:#64748b;font-size:.71rem">${o.customer_email}</div>`:''}
+      </td>
+      <td>${fmtCur(o.total)}</td>
+      <td>${statusPill(o.status)}</td>
+      <td style="font-size:.8rem;color:${o.delivery_name?'#10b981':'#475569'}">${o.delivery_name||'Unassigned'}</td>
+      <td style="font-size:.78rem;color:#64748b">${o.coupon_code||'—'}</td>
+      <td style="font-size:.76rem;color:#475569">${fmtDate(o.created_at||o.order_date)}</td>
+      <td>
+        <select class="act-sel" id="ostatus-${o.id}" onchange="updateOrderStatus('${o.id}',this.value)">
+          ${[1,2,3,4,5].map(s=>`<option value="${s}" ${o.status===s?'selected':''}>${STATUS_LABELS[s]}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('');
+}
+function filterOrders() {
+  const q  = document.getElementById('orderSearch').value.toLowerCase();
+  const sf = document.getElementById('orderStatusFilter').value;
+  renderOrders(allOrders.filter(o=>
+    (!q||o.id.toLowerCase().includes(q)||(o.customer_name||'').toLowerCase().includes(q)) &&
+    (!sf||String(o.status)===sf)
+  ));
+}
+async function updateOrderStatus(id, status) {
+  try {
+    const res = await fetch(`/api/support-ticket/order-status`, { // We'll use the admin general approach
+      method:'PATCH', headers:HEADERS,
+      body:JSON.stringify({ status:parseInt(status) })
+    });
+    // Use delivery endpoint structure. Actually we need a generic admin order update.
+    // We'll patch via the delivery endpoint if admin, or add an admin-level route.
+    // For now POST to a direct DB update
+  } catch(_) {}
+  // Directly update the UI optimistically and call the correct endpoint
+  try {
+    await fetch(`/api/admin/order/${id}/status`, {
+      method:'PATCH', headers:HEADERS,
+      body:JSON.stringify({ status:parseInt(status) })
+    });
+    const idx = allOrders.findIndex(o=>o.id===id);
+    if (idx>-1) allOrders[idx].status = parseInt(status);
+    toast(`Order ${id} → ${STATUS_LABELS[parseInt(status)]}`, '#10b981');
+  } catch(e) { toast('Update failed: '+e.message,'#ef4444'); }
+}
+
+// ── PRODUCTS ──────────────────────────────────────────────
+let allProds = [];
+async function loadProducts() {
+  try {
+    const res = await fetch('/api/salesman/products', { headers:HEADERS });
+    allProds  = await res.json();
+    if (!res.ok) throw new Error(allProds.error);
+    const cats = [...new Set(allProds.map(p=>p.category).filter(Boolean))].sort();
+    const cf = document.getElementById('prodCatFilter');
+    cf.innerHTML = '<option value="">All Categories</option>'+cats.map(c=>`<option>${c}</option>`).join('');
+    renderProds(allProds);
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+function renderProds(list) {
+  const tb = document.getElementById('prodsBody');
+  if (!list.length) { tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:30px;color:#475569">No products.</td></tr>'; return; }
+  tb.innerHTML = list.map(p=>`
+    <tr>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:1.4rem">${p.emoji||'📦'}</span>
+          <div style="font-size:.84rem;font-weight:600">${p.name}</div>
+        </div>
+      </td>
+      <td style="color:#64748b;font-size:.8rem">${p.category||'—'}</td>
+      <td><input class="act-sel" type="number" step="0.01" min="0" value="${parseFloat(p.price||0).toFixed(2)}" id="pp-${p.id}" style="width:80px" /></td>
+      <td><input class="act-sel" type="number" step="0.01" min="0" value="${p.original_price?parseFloat(p.original_price).toFixed(2):''}" id="op-${p.id}" placeholder="—" style="width:80px" /></td>
+      <td><input class="act-sel" type="number" min="0" value="${p.stock||0}" id="ps-${p.id}" style="width:70px;${p.stock<20?'color:#ef4444;font-weight:700':''}" /></td>
+      <td>
+        <select class="act-sel" id="pb-${p.id}">
+          <option value="">None</option>
+          ${['sale','new','hot','featured'].map(b=>`<option value="${b}" ${p.badge===b?'selected':''}>${b}</option>`).join('')}
+        </select>
+      </td>
+      <td><button class="act-btn act-btn-green" onclick="saveProd(${p.id})">💾</button></td>
+    </tr>`).join('');
+}
+function filterProds() {
+  const q  = document.getElementById('prodSearch').value.toLowerCase();
+  const cf = document.getElementById('prodCatFilter').value;
+  renderProds(allProds.filter(p=>(!q||p.name.toLowerCase().includes(q))&&(!cf||p.category===cf)));
+}
+async function saveProd(id) {
+  const price = parseFloat(document.getElementById(`pp-${id}`).value);
+  const original_price = parseFloat(document.getElementById(`op-${id}`).value)||null;
+  const stock = parseInt(document.getElementById(`ps-${id}`).value);
+  const badge = document.getElementById(`pb-${id}`).value;
+  try {
+    const res = await fetch(`/api/salesman/product/${id}`,{method:'PATCH',headers:HEADERS,body:JSON.stringify({price,stock,badge,original_price})});
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+    toast('✅ Product #'+id+' saved!');
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+
+// ── TICKETS ───────────────────────────────────────────────
+let allTickets = [];
+async function loadTickets() {
+  try {
+    const res = await fetch('/api/support-tickets', { headers:HEADERS });
+    allTickets = await res.json();
+    if (!res.ok) throw new Error(allTickets.error);
+    renderTickets(allTickets);
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+function renderTickets(list) {
+  const tb = document.getElementById('ticketsBody');
+  if (!list.length) { tb.innerHTML='<tr><td colspan="7" style="text-align:center;padding:30px;color:#475569">No tickets yet. 🎉</td></tr>'; return; }
+  tb.innerHTML = list.map(t=>`
+    <tr>
+      <td><strong style="color:#a78bfa">${t.ticket_ref}</strong></td>
+      <td>
+        <div style="font-size:.82rem">${t.user_name||'Anonymous'}</div>
+        ${t.user_email?`<div style="color:#64748b;font-size:.71rem">${t.user_email}</div>`:''}
+      </td>
+      <td style="font-size:.78rem;color:#475569">${t.reason||'General'}</td>
+      <td style="max-width:200px;font-size:.78rem;color:#334155">${escHtml(truncate(t.message,90))}</td>
+      <td><span class="pill pill-${t.status}">${t.status.replace('_',' ')}</span></td>
+      <td style="font-size:.75rem;color:#475569">${fmtDate(t.created_at)}</td>
+      <td>
+        <select class="act-sel" onchange="updateTicket(${t.id},this.value)">
+          ${['open','in_progress','resolved'].map(s=>`<option value="${s}" ${t.status===s?'selected':''}>${s.replace('_',' ')}</option>`).join('')}
+        </select>
+      </td>
+    </tr>`).join('');
+}
+function filterTickets() {
+  const q=document.getElementById('ticketSearch').value.toLowerCase();
+  const sf=document.getElementById('ticketStatusFilter').value;
+  renderTickets(allTickets.filter(t=>
+    (!q||t.ticket_ref.toLowerCase().includes(q)||t.message?.toLowerCase().includes(q))&&
+    (!sf||t.status===sf)
+  ));
+}
+async function updateTicket(id, status) {
+  try {
+    const res = await fetch(`/api/support-ticket/${id}`,{method:'PATCH',headers:HEADERS,body:JSON.stringify({status})});
+    if (!res.ok) throw new Error((await res.json()).error);
+    const t = allTickets.find(x=>x.id===id);
+    if (t) t.status = status;
+    toast('Ticket updated → '+status.replace('_',' '));
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+
+// ── USERS ─────────────────────────────────────────────────
+let allUsers = [];
+async function loadUsers() {
+  try {
+    const res = await fetch('/api/admin/users', { headers:HEADERS });
+    allUsers  = await res.json();
+    if (!res.ok) throw new Error(allUsers.error);
+    renderUsers(allUsers);
+  } catch(e) { toast('Failed: '+e.message,'#ef4444'); }
+}
+function renderUsers(list) {
+  const tb = document.getElementById('usersBody');
+  if (!list.length) { tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:30px;color:#475569">No users.</td></tr>'; return; }
+  tb.innerHTML = list.map(u=>`
+    <tr>
+      <td style="font-weight:600">${escHtml(u.name)}</td>
+      <td style="color:#64748b;font-size:.82rem">${escHtml(u.email)}</td>
+      <td><span class="pill pill-${u.role}">${u.role}</span></td>
+      <td><span class="pill status-${u.account_status||'active'}">${u.account_status||'active'}</span></td>
+      <td style="font-size:.76rem;color:#475569">${fmtDate(u.created_at)}</td>
+      <td style="display:flex;gap:5px;">
+        ${u.account_status === 'pending' ? `
+          <button class="act-btn act-btn-green" title="Approve" onclick="approveUser('${u.id}', 'active')">✓</button>
+          <button class="act-btn act-btn-red" title="Reject" onclick="approveUser('${u.id}', 'rejected')">✕</button>
+        ` : '—'}
+      </td>
+    </tr>`).join('');
+}
+function filterUsers() {
+  const q=document.getElementById('userSearch').value.toLowerCase();
+  const rf=document.getElementById('userRoleFilter').value;
+  renderUsers(allUsers.filter(u=>(!q||u.name.toLowerCase().includes(q)||u.email.toLowerCase().includes(q))&&(!rf||u.role===rf)));
+}
+
+async function approveUser(id, status) {
+  try {
+    const res = await fetch(`/api/admin/user/${id}/status`, { method:'PATCH', headers:HEADERS, body:JSON.stringify({ status }) });
+    if (!res.ok) throw new Error((await res.json()).error);
+    const u = allUsers.find(x=>x.id===id);
+    if (u) u.account_status = status;
+    renderUsers(allUsers);
+    toast(`User account status updated to ${status}`);
+  } catch(e) { toast('Failed to update user: '+e.message, '#ef4444'); }
+}
+
+// ── INIT ──────────────────────────────────────────────────
+loadDashboard();
+</script>
+
+<!-- ===== CHATBOT WIDGET ===== -->
+<div id="shopmind-widget">
+  <div class="proactive-popup" id="proactivePopup">
+    <div class="proactive-top">
+      <div class="proactive-avatar">🤖</div><div class="proactive-msg">Need insights on today's analytics?</div>
+    </div>
+    <div class="proactive-actions">
+      <button class="proactive-yes" id="proactiveYes">Yes, help me!</button>
+      <button class="proactive-no" onclick="document.getElementById('proactivePopup').classList.remove('show')">No thanks</button>
+    </div>
+  </div>
+  <button class="chat-fab" id="chatFab" aria-label="Open ShopMind AI Chat"><span class="fab-icon">🤖</span><span class="fab-notif" id="fabNotif">1</span></button>
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+      <div class="chat-header-top">
+        <div class="bot-identity">
+          <div class="bot-avatar">🤖</div>
+          <div><div class="bot-name">ShopMind Admin AI</div><div class="bot-status">Online</div></div>
+        </div>
+        </div>
+      </div>
+      <div class="persona-selector" style="display:none">
+        <button class="persona-chip active" data-persona="quick">⚡ Quick Help</button>
+      </div>
+    </div>
+    <div id="chatBody" style="display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;position:relative">
+      <div class="chat-messages" id="messagesContainer"></div>
+      <div class="quick-replies" id="quickReplies"></div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <button class="input-btn voice-btn" id="voiceBtn" title="Click to speak">🎙️</button>
+          <textarea class="chat-input" id="chatInput" placeholder="Ask about users, stats, or tickets..." rows="1"></textarea>
+          <button class="input-btn send-btn" id="sendBtn" title="Send message">➤</button>
+        </div>
+        <div class="input-footer">
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="js/gemini.js?v=9"></script>
+<script src="js/voice.js?v=9"></script>
+<script src="js/proactive.js?v=9"></script>
+<script src="js/chatbot.js?v=11"></script>
+
+</body>
+</html>

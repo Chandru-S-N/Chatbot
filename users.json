@@ -1,0 +1,10 @@
+[
+  {
+    "id": "admin-1",
+    "name": "Admin",
+    "email": "admin@shopmind.ai",
+    "passwordHash": "$2b$10$97acYlOq9cdWX14//Ks6TuMM3NHcLne4bWHAoqoBwBlG.9qXAqnPG",
+    "role": "admin",
+    "createdAt": "2026-03-29T13:04:48.739Z"
+  }
+]

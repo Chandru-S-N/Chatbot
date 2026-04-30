@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMind AI — Delivery Dashboard</title>
+  <meta name="description" content="ShopMind AI Delivery Portal — manage your assigned deliveries and update statuses." />
+  <link rel="stylesheet" href="css/staff.css" />
+  <link rel="stylesheet" href="css/chatbot.css?v=10" />
+  <style>
+    /* Delivery-specific overrides */
+    .nav-item.active { background: rgba(16,185,129,.1); color: var(--green); border-left-color: var(--green); }
+    .header-badge.badge-delivery { background: rgba(16,185,129,.15); color: #10b981; border: 1px solid rgba(16,185,129,.3); }
+
+    /* Progress ring */
+    .progress-ring-wrap {
+      position: relative;
+      width: 80px; height: 80px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .progress-ring { transform: rotate(-90deg); }
+    .progress-ring-bg { fill: none; stroke: rgba(255,255,255,.06); stroke-width: 6; }
+    .progress-ring-fill {
+      fill: none;
+      stroke: var(--green);
+      stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset .6s ease;
+    }
+    .progress-text {
+      position: absolute;
+      font-weight: 800;
+      font-size: 1rem;
+      color: var(--green);
+    }
+
+    /* Status banner on delivery card */
+    .dc-status-banner {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: .75rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Live pulse for active deliveries */
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:.4; } }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      animation: pulse 1.8s infinite;
+    }
+  </style>
+</head>
+<body>
+
+<div class="staff-layout">
+
+  <!-- ── HEADER ── -->
+  <header class="staff-header">
+    <div class="header-logo">
+      <span class="header-logo-icon">🤖</span>
+      Shop<span>Mind</span> AI
+    </div>
+    <span class="header-badge badge-delivery">🚚 Delivery Portal</span>
+    <div class="header-user">
+      <div class="header-user-avatar" style="background:linear-gradient(135deg,#10b981,#059669)">🚴</div>
+      <span id="headerName">Loading…</span>
+    </div>
+    <button class="header-logout" onclick="logout()">🚪 Sign Out</button>
+  </header>
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="staff-sidebar">
+    <div class="nav-section-label">My Work</div>
+    <a class="nav-item active" id="nav-overview" onclick="showSection('overview')">
+      <span class="nav-icon">📊</span> Overview
+    </a>
+    <a class="nav-item" id="nav-deliveries" onclick="showSection('deliveries')">
+      <span class="nav-icon">🚚</span> My Deliveries
+      <span class="nav-badge" id="pendingBadge" style="display:none">0</span>
+    </a>
+
+    <div class="nav-section-label">History</div>
+    <a class="nav-item" id="nav-completed" onclick="showSection('completed')">
+      <span class="nav-icon">✅</span> Completed
+    </a>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="staff-main">
+
+    <!-- OVERVIEW SECTION -->
+    <section class="section active" id="section-overview">
+      <div class="section-header">
+        <div>
+          <div class="section-title">📊 My Dashboard</div>
+          <div class="section-subtitle">Your delivery performance today</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="live-dot"></div>
+          <span style="font-size:.78rem;color:#64748b">Live</span>
+          <button class="btn btn-ghost btn-sm" onclick="loadAll()">🔄 Refresh</button>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="overviewStats">
+        <!-- filled by JS -->
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🚚 Pending Deliveries</span>
+          <button class="btn btn-ghost btn-sm" onclick="showSection('deliveries')">View All →</button>
+        </div>
+        <div id="overviewPending" style="padding:20px">
+          <div style="text-align:center;color:#64748b;padding:20px">Loading…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE DELIVERIES -->
+    <section class="section" id="section-deliveries">
+      <div class="section-header">
+        <div>
+          <div class="section-title">🚚 My Deliveries</div>
+          <div class="section-subtitle">Tap a button to update delivery status</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadDeliveries()">🔄 Refresh</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" class="filter-input" id="deliverySearch" placeholder="🔍 Search by order ID or address…" oninput="filterDeliveries()" />
+        <select class="table-select" id="deliveryStatusFilter" onchange="filterDeliveries()">
+          <option value="">All Active</option>
+          <option value="3">Shipped</option>
+          <option value="4">Out for Delivery</option>
+        </select>
+      </div>
+
+      <div class="delivery-grid" id="deliveriesGrid">
+        <div class="empty-state"><div class="empty-state-icon">⏳</div><div class="empty-state-text">Loading deliveries…</div></div>
+      </div>
+    </section>
+
+    <!-- COMPLETED SECTION -->
+    <section class="section" id="section-completed">
+      <div class="section-header">
+        <div>
+          <div class="section-title">✅ Completed Deliveries</div>
+          <div class="section-subtitle">Orders you've successfully delivered</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadCompleted()">🔄 Refresh</button>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Address</th>
+                <th>Total</th>
+                <th>Delivered</th>
+              </tr>
+            </thead>
+            <tbody id="completedBody">
+              <tr><td colspan="5" style="padding:30px;text-align:center;color:#64748b;">Loading…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+// ── AUTH GUARD ────────────────────────────────────────────
+const token = localStorage.getItem('sm_token');
+const user  = JSON.parse(localStorage.getItem('sm_user') || 'null');
+if (!token || !user || !['delivery','admin'].includes(user.role)) {
+  window.location.href = 'login.html';
+}
+document.getElementById('headerName').textContent = user?.name || 'Driver';
+
+function logout() {
+  localStorage.removeItem('sm_token');
+  localStorage.removeItem('sm_user');
+  window.location.href = 'login.html';
+}
+
+const HEADERS = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+
+// ── SECTION NAV ───────────────────────────────────────────
+const SECTIONS = ['overview','deliveries','completed'];
+let allMyOrders = [];
+
+function showSection(name) {
+  SECTIONS.forEach(s => {
+    document.getElementById('section-' + s)?.classList.toggle('active', s === name);
+    document.getElementById('nav-' + s)?.classList.toggle('active', s === name);
+  });
+  const loaders = { overview: loadAll, deliveries: loadDeliveries, completed: loadCompleted };
+  loaders[name]?.();
+}
+
+// ── TOAST ─────────────────────────────────────────────────
+function toast(msg, type='info') {
+  const icons = { success: '✅', error: '❌', info: 'ℹ️' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+// ── HELPERS ───────────────────────────────────────────────
+const STATUS_LABELS = ['','Placed','Processing','Shipped','Out for Delivery','Delivered'];
+const STATUS_ICONS  = ['','📋','⚙️','📦','🚚','✅'];
+function formatDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+function fmtCurrency(v) { return '$' + parseFloat(v||0).toFixed(2); }
+
+function miniTracker(status) {
+  const steps = [
+    { s: 1, icon: '📋' }, { s: 2, icon: '⚙️' },
+    { s: 3, icon: '📦' }, { s: 4, icon: '🚚' }, { s: 5, icon: '✅' }
+  ];
+  let html = '<div class="mini-tracker">';
+  steps.forEach((step, i) => {
+    const cls = step.s < status ? 'done' : step.s === status ? 'active' : '';
+    html += `<div class="mt-step ${cls}">${cls === 'done' ? '✓' : step.icon}</div>`;
+    if (i < steps.length - 1) html += `<div class="mt-line ${step.s < status ? 'done' : ''}"></div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+// ── LOAD STATS ────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch('/api/delivery/stats', { headers: HEADERS });
+    const d   = await res.json();
+    if (!res.ok) throw new Error(d.error);
+
+    const pct = d.total > 0 ? Math.round(d.delivered / d.total * 100) : 0;
+    const circ = 2 * Math.PI * 30;
+    const offset = circ - (pct / 100) * circ;
+
+    document.getElementById('overviewStats').innerHTML = `
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#06b6d4,#0284c7)">
+        <span class="stat-icon">📦</span>
+        <div class="stat-value">${d.total}</div>
+        <div class="stat-label">Total Assigned</div>
+        <span class="stat-trend up">↑ All time</span>
+      </div>
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#f59e0b,#d97706)">
+        <span class="stat-icon">🚚</span>
+        <div class="stat-value">${d.pending}</div>
+        <div class="stat-label">Pending</div>
+        ${d.pending > 0 ? '<span class="stat-trend down">⏳ In progress</span>' : '<span class="stat-trend up">✅ All done!</span>'}
+      </div>
+      <div class="stat-card" style="--card-accent:linear-gradient(135deg,#10b981,#059669)">
+        <span class="stat-icon">✅</span>
+        <div class="stat-value">${d.delivered}</div>
+        <div class="stat-label">Delivered</div>
+        <span class="stat-trend up">🎉 Completed</span>
+      </div>
+      <div class="stat-card" style="display:flex;align-items:center;gap:16px;--card-accent:linear-gradient(135deg,#6d28d9,#7c3aed)">
+        <div class="progress-ring-wrap">
+          <svg class="progress-ring" width="80" height="80" viewBox="0 0 80 80">
+            <circle class="progress-ring-bg" cx="40" cy="40" r="30"/>
+            <circle class="progress-ring-fill" cx="40" cy="40" r="30"
+              stroke-dasharray="${circ}"
+              stroke-dashoffset="${offset}"/>
+          </svg>
+          <div class="progress-text">${pct}%</div>
+        </div>
+        <div>
+          <div class="stat-label">Completion Rate</div>
+          <div style="font-size:.75rem;color:#94a3b8;margin-top:4px">${d.delivered} of ${d.total} delivered</div>
+        </div>
+      </div>
+    `;
+
+    // Badge
+    const badge = document.getElementById('pendingBadge');
+    if (d.pending > 0) { badge.textContent = d.pending; badge.style.display = 'flex'; }
+    else badge.style.display = 'none';
+
+  } catch(e) { toast('Failed to load stats: ' + e.message, 'error'); }
+}
+
+// ── LOAD ALL ORDERS ───────────────────────────────────────
+async function loadAll() {
+  await Promise.all([loadStats(), loadMyOrders()]);
+  renderOverviewPending();
+}
+
+async function loadMyOrders() {
+  try {
+    const res  = await fetch('/api/delivery/orders', { headers: HEADERS });
+    allMyOrders = await res.json();
+    if (!res.ok) throw new Error(allMyOrders.error);
+  } catch(e) { toast('Failed to load orders: ' + e.message, 'error'); }
+}
+
+function renderOverviewPending() {
+  const pending = allMyOrders.filter(o => [3,4].includes(o.status));
+  const container = document.getElementById('overviewPending');
+  if (!pending.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">🎉</div>
+        <div class="empty-state-text">All deliveries completed! Great work.</div>
+      </div>`;
+    return;
+  }
+  container.innerHTML = `<div class="delivery-grid">${pending.slice(0,4).map(buildDeliveryCard).join('')}</div>`;
+}
+
+// ── DELIVERIES SECTION ────────────────────────────────────
+function loadDeliveries() {
+  if (!allMyOrders.length) {
+    loadMyOrders().then(() => renderDeliveriesGrid());
+  } else {
+    renderDeliveriesGrid();
+  }
+}
+
+function filterDeliveries() {
+  const q  = document.getElementById('deliverySearch').value.toLowerCase();
+  const st = document.getElementById('deliveryStatusFilter').value;
+  const filtered = allMyOrders.filter(o => {
+    const matchQ  = !q || o.id.toLowerCase().includes(q) || (o.delivery_address||'').toLowerCase().includes(q) || (o.customer_name||'').toLowerCase().includes(q);
+    const matchSt = !st ? [3,4].includes(o.status) : String(o.status) === st;
+    return matchQ && matchSt;
+  });
+  renderDeliveriesGrid(filtered);
+}
+
+function renderDeliveriesGrid(list) {
+  const active = (list || allMyOrders).filter(o => [3,4].includes(o.status));
+  const grid = document.getElementById('deliveriesGrid');
+  if (!active.length) {
+    grid.innerHTML = `
+      <div style="grid-column:1/-1">
+        <div class="empty-state">
+          <div class="empty-state-icon">🎉</div>
+          <div class="empty-state-text">No active deliveries right now. Check back soon!</div>
+        </div>
+      </div>`;
+    return;
+  }
+  grid.innerHTML = active.map(buildDeliveryCard).join('');
+}
+
+function buildDeliveryCard(o) {
+  const isOut = o.status === 4;
+  const statusColor = isOut ? 'var(--cyan)' : 'var(--amber)';
+  const canMarkOut = o.status === 3;
+  const canMarkDelivered = o.status === 4;
+
+  return `
+    <div class="delivery-card" id="dcard-${o.id}">
+      <div class="dc-header">
+        <div>
+          <div class="dc-order-id">${o.id}</div>
+          <div class="dc-total">${fmtCurrency(o.total)}</div>
+        </div>
+        <div class="dc-status-banner" style="background:rgba(0,0,0,.2);color:${statusColor};border:1px solid ${statusColor}30">
+          ${STATUS_ICONS[o.status]} ${STATUS_LABELS[o.status]}
+        </div>
+      </div>
+
+      ${miniTracker(o.status)}
+
+      <div class="dc-address">
+        <span class="dc-address-icon">📍</span>
+        <div>
+          <div style="font-weight:600;color:#0f172a">${o.delivery_address || '123 Main St, Springfield, IL 62701'}</div>
+          ${o.eta ? `<div style="margin-top:3px;color:#64748b;font-size:.75rem">📅 ETA: ${formatDate(o.eta)}</div>` : ''}
+        </div>
+      </div>
+
+      <div class="dc-customer">
+        <span>👤</span>
+        <span>${o.customer_name || 'Guest Customer'}</span>
+        ${o.customer_email ? `<span style="color:#475569">• ${o.customer_email}</span>` : ''}
+      </div>
+
+      <div class="dc-actions">
+        ${canMarkOut ? `
+          <button class="btn btn-amber" onclick="updateStatus('${o.id}', 4)">
+            🚚 Mark Out for Delivery
+          </button>
+        ` : ''}
+        ${canMarkDelivered ? `
+          <button class="btn btn-success" onclick="updateStatus('${o.id}', 5)">
+            ✅ Mark as Delivered
+          </button>
+        ` : ''}
+        ${!canMarkOut && !canMarkDelivered ? `
+          <div style="color:#64748b;font-size:.8rem;text-align:center;width:100%">No actions available</div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+async function updateStatus(orderId, newStatus) {
+  try {
+    const res = await fetch(`/api/delivery/order/${orderId}/status`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ status: newStatus })
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error);
+
+    const labels = { 4: 'Out for Delivery 🚚', 5: 'Delivered ✅' };
+    toast(`Order ${orderId} → ${labels[newStatus]}`, 'success');
+
+    // Update local state
+    const idx = allMyOrders.findIndex(o => o.id === orderId);
+    if (idx > -1) allMyOrders[idx].status = newStatus;
+
+    // Refresh current view
+    if (newStatus === 5) {
+      document.getElementById(`dcard-${orderId}`)?.remove();
+    } else {
+      renderDeliveriesGrid();
+    }
+    loadStats();
+  } catch(e) { toast('Failed: ' + e.message, 'error'); }
+}
+
+// ── COMPLETED ─────────────────────────────────────────────
+async function loadCompleted() {
+  if (!allMyOrders.length) await loadMyOrders();
+  const done = allMyOrders.filter(o => o.status === 5);
+  const tb   = document.getElementById('completedBody');
+  if (!done.length) {
+    tb.innerHTML = `<tr><td colspan="5" style="padding:40px;text-align:center;color:#64748b;">No completed deliveries yet.</td></tr>`;
+    return;
+  }
+  tb.innerHTML = done.map(o => `
+    <tr>
+      <td><strong>${o.id}</strong></td>
+      <td>
+        <div style="font-size:.82rem">${o.customer_name || 'Guest'}</div>
+        ${o.customer_email ? `<div style="color:#64748b;font-size:.72rem">${o.customer_email}</div>` : ''}
+      </td>
+      <td style="font-size:.8rem;color:#94a3b8">${o.delivery_address || '—'}</td>
+      <td>${fmtCurrency(o.total)}</td>
+      <td><span class="status-pill status-5">✅ Delivered</span></td>
+    </tr>
+  `).join('');
+}
+
+// ── INIT ──────────────────────────────────────────────────
+loadAll();
+</script>
+
+<!-- ===== CHATBOT WIDGET ===== -->
+<div id="shopmind-widget">
+  <div class="proactive-popup" id="proactivePopup">
+    <div class="proactive-top">
+      <div class="proactive-avatar">🤖</div><div class="proactive-msg">Need help with your current deliveries?</div>
+    </div>
+    <div class="proactive-actions">
+      <button class="proactive-yes" id="proactiveYes">Yes, help me!</button>
+      <button class="proactive-no" onclick="document.getElementById('proactivePopup').classList.remove('show')">No thanks</button>
+    </div>
+  </div>
+  <button class="chat-fab" id="chatFab" aria-label="Open ShopMind AI Chat"><span class="fab-icon">🤖</span><span class="fab-notif" id="fabNotif">1</span></button>
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+      <div class="chat-header-top">
+        <div class="bot-identity">
+          <div class="bot-avatar">🤖</div>
+          <div><div class="bot-name">ShopMind Delivery AI</div><div class="bot-status">Online</div></div>
+        </div>
+        </div>
+      </div>
+      <div class="persona-selector" style="display:none">
+        <button class="persona-chip active" data-persona="quick">⚡ Quick Help</button>
+      </div>
+    </div>
+    <div id="chatBody" style="display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;position:relative">
+      <div class="chat-messages" id="messagesContainer"></div>
+      <div class="quick-replies" id="quickReplies"></div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <button class="input-btn voice-btn" id="voiceBtn" title="Click to speak">🎙️</button>
+          <textarea class="chat-input" id="chatInput" placeholder="Ask about routes, orders, or addresses..." rows="1"></textarea>
+          <button class="input-btn send-btn" id="sendBtn" title="Send message">➤</button>
+        </div>
+        <div class="input-footer">
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="js/gemini.js?v=9"></script>
+<script src="js/voice.js?v=9"></script>
+<script src="js/proactive.js?v=9"></script>
+<script src="js/chatbot.js?v=11"></script>
+
+</body>
+</html>

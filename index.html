@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMind — Premium E-Commerce Store</title>
+  <meta name="description" content="ShopMind – your AI-powered shopping destination. Discover curated products with an intelligent chatbot assistant." />
+  <link rel="stylesheet" href="css/store.css?v=9" />
+  <link rel="stylesheet" href="css/chatbot.css?v=10" />
+
+</head>
+<body>
+
+<!-- ===== NAVBAR ===== -->
+<nav class="navbar" id="navbar">
+  <div class="nav-logo">Shop<span>Mind</span></div>
+  <div class="nav-links">
+    <a class="active" onclick="filterCategory('All')">All Products</a>
+    <a onclick="filterCategory('Electronics')">Electronics</a>
+    <a onclick="filterCategory('Wearables')">Wearables</a>
+    <a onclick="filterCategory('Furniture')">Furniture</a>
+  </div>
+  <div class="nav-actions">
+    <div class="search-bar">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" placeholder="Search products..." id="searchInput" oninput="handleSearch(this.value)" />
+    </div>
+    <button class="cart-btn" id="cartBtn" onclick="openCart()">
+      🛒 Cart
+      <span class="cart-badge" id="cartBadge">0</span>
+    </button>
+    <!-- Auth area — populated by JS -->
+    <div id="navAuth"></div>
+  </div>
+</nav>
+
+<!-- ===== HERO ===== -->
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-tag">✨ AI-Powered Shopping</div>
+    <h1>Shop Smarter with<br><span>ShopMind AI</span></h1>
+    <p>Your personal AI shopping assistant is here 24/7. Ask about products, track orders, get exclusive deals — all in one seamless conversation.</p>
+    <div class="hero-cta">
+      <button class="btn-primary" onclick="document.getElementById('chatFab').click()">Chat with AI 🤖</button>
+      <button class="btn-secondary" onclick="document.getElementById('products').scrollIntoView({behavior:'smooth'})">Browse Products</button>
+    </div>
+  </div>
+  <div class="hero-stats">
+    <div class="stat-card"><div class="value">12K+</div><div class="label">Happy Customers</div></div>
+    <div class="stat-card"><div class="value">98%</div><div class="label">Satisfaction Rate</div></div>
+    <div class="stat-card"><div class="value">24/7</div><div class="label">AI Support</div></div>
+  </div>
+</section>
+
+<!-- ===== CATEGORIES ===== -->
+<section class="categories">
+  <button class="category-chip active" data-cat="All" onclick="filterCategory('All')">🏷️ All</button>
+  <button class="category-chip" data-cat="Electronics" onclick="filterCategory('Electronics')">⚡ Electronics</button>
+  <button class="category-chip" data-cat="Wearables" onclick="filterCategory('Wearables')">⌚ Wearables</button>
+  <button class="category-chip" data-cat="Furniture" onclick="filterCategory('Furniture')">🪑 Furniture</button>
+  <button class="category-chip" data-cat="Kitchen" onclick="filterCategory('Kitchen')">🍳 Kitchen</button>
+  <button class="category-chip" data-cat="Sports" onclick="filterCategory('Sports')">🏃 Sports</button>
+  <button class="category-chip" data-cat="Footwear" onclick="filterCategory('Footwear')">👟 Footwear</button>
+  <button class="category-chip" data-cat="Home &amp; Garden" onclick="filterCategory('Home &amp; Garden')">🌿 Home &amp; Garden</button>
+</section>
+
+<!-- ===== PRODUCTS ===== -->
+<section id="products">
+  <div class="section-header">
+    <h2>Featured Products</h2>
+    <a onclick="filterCategory('All')">View all →</a>
+  </div>
+  <div class="products-grid" id="productsGrid">
+    <!-- Skeletons while loading -->
+    <div class="product-skeleton"><div class="skeleton-img"></div><div class="skeleton-info"><div class="skeleton-line short"></div><div class="skeleton-line medium"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div>
+    <div class="product-skeleton"><div class="skeleton-img"></div><div class="skeleton-info"><div class="skeleton-line short"></div><div class="skeleton-line medium"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div>
+    <div class="product-skeleton"><div class="skeleton-img"></div><div class="skeleton-info"><div class="skeleton-line short"></div><div class="skeleton-line medium"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div>
+    <div class="product-skeleton"><div class="skeleton-img"></div><div class="skeleton-info"><div class="skeleton-line short"></div><div class="skeleton-line medium"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div></div></div>
+  </div>
+</section>
+
+<!-- ===== CART SIDEBAR ===== -->
+<div class="cart-overlay" id="cartOverlay" onclick="closeCart()"></div>
+<aside class="cart-sidebar" id="cartSidebar">
+  <div class="cart-header">
+    <h3>🛒 Your Cart</h3>
+    <button class="cart-close" onclick="closeCart()">✕</button>
+  </div>
+  <div class="cart-items" id="cartItems">
+    <div class="cart-empty">
+      <div class="icon">🛒</div>
+      <p>Your cart is empty.<br>Discover something amazing!</p>
+    </div>
+  </div>
+
+  <!-- Coupon Section -->
+  <div class="coupon-section" id="couponSection">
+    <div class="coupon-row">
+      <input type="text" class="coupon-input" id="couponInput" placeholder="Enter coupon code…" maxlength="20" />
+      <button class="coupon-apply" onclick="applyCoupon()">Apply</button>
+    </div>
+    <div class="coupon-status" id="couponStatus"></div>
+  </div>
+
+  <div class="cart-footer">
+    <div class="cart-totals" id="cartTotals">
+      <div class="cart-total-row"><span>Subtotal</span><span id="cartSubtotal">$0.00</span></div>
+      <div class="cart-total-row"><span>Shipping</span><span id="cartShipping">Free</span></div>
+      <div class="cart-total-row grand"><span>Total</span><span id="cartTotal">$0.00</span></div>
+    </div>
+    <div class="cart-savings" id="cartSavings"></div>
+    <button class="checkout-btn" onclick="handleCheckout()" id="checkoutBtn">Checkout →</button>
+  </div>
+</aside>
+
+<!-- ===== PRODUCT DETAIL MODAL ===== -->
+<div class="modal-overlay" id="productModal" onclick="handleModalClick(event)">
+  <div class="product-modal" id="productModalInner">
+    <button class="modal-close" onclick="closeProductModal()">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- ===== ORDER CONFIRMATION MODAL ===== -->
+<div class="order-confirm-modal" id="orderConfirmModal">
+  <div class="order-confirm-card">
+    <div class="confirm-icon">🎉</div>
+    <div class="confirm-title">Order Placed!</div>
+    <div class="confirm-subtitle">Thank you for shopping with ShopMind AI. Your order is confirmed!</div>
+    <div class="confirm-order-id" id="confirmOrderId">ORD-XXXX</div>
+    <div class="confirm-details">
+      Estimated delivery in 3–5 business days · You'll get a tracking update shortly.
+    </div>
+    <button class="confirm-btn" onclick="document.getElementById('orderConfirmModal').classList.remove('open')">Continue Shopping</button>
+  </div>
+</div>
+
+<!-- ===== TOAST ===== -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== FOOTER ===== -->
+<footer class="store-footer">
+  <p>© 2025 ShopMind AI · Free shipping over $75 · 30-day returns · 24/7 AI Support</p>
+</footer>
+
+<!-- ===== CHATBOT WIDGET ===== -->
+<div id="shopmind-widget">
+
+  <!-- Proactive Popup -->
+  <div class="proactive-popup" id="proactivePopup">
+    <div class="proactive-top">
+      <div class="proactive-avatar">🤖</div>
+      <div class="proactive-msg">Need help with something?</div>
+    </div>
+    <div class="proactive-actions">
+      <button class="proactive-yes" id="proactiveYes">Yes, help me!</button>
+      <button class="proactive-no" onclick="document.getElementById('proactivePopup').classList.remove('show')">No thanks</button>
+    </div>
+  </div>
+
+  <!-- FAB Button -->
+  <button class="chat-fab" id="chatFab" aria-label="Open ShopMind AI Chat">
+    <span class="fab-icon">🤖</span>
+    <span class="fab-notif" id="fabNotif">1</span>
+  </button>
+
+  <!-- Chat Panel -->
+  <div class="chat-panel" id="chatPanel">
+    <div class="chat-header">
+      <div class="chat-header-top">
+        <div class="bot-identity">
+          <div class="bot-avatar">🤖</div>
+          <div>
+            <div class="bot-name">ShopMind AI</div>
+            <div class="bot-status">Online — responds instantly</div>
+          </div>
+        </div>
+      <div class="chat-header-actions">
+          <div class="lang-selector">
+            <button class="lang-btn" id="langBtn">🇺🇸 <span>▾</span></button>
+            <div class="lang-dropdown" id="langDropdown">
+              <div class="lang-option active" data-lang="en-US" data-flag="🇺🇸">🇺🇸 English</div>
+              <div class="lang-option" data-lang="ar-SA" data-flag="🇸🇦">🇸🇦 العربية</div>
+              <div class="lang-option" data-lang="fr-FR" data-flag="🇫🇷">🇫🇷 Français</div>
+              <div class="lang-option" data-lang="es-ES" data-flag="🇪🇸">🇪🇸 Español</div>
+              <div class="lang-option" data-lang="hi-IN" data-flag="🇮🇳">🇮🇳 हिन्दी</div>
+            </div>
+          </div>
+          <button class="hdr-btn" id="clearChatBtn" title="Clear conversation">🗑️</button>
+          <button class="hdr-btn" id="downloadChatBtn" title="Download conversation">⬇️</button>
+          <button class="hdr-btn" id="minimizeChat" title="Minimize">➖</button>
+          <button class="hdr-btn" id="closeChat" title="Close">✕</button>
+        </div>
+      </div>
+      <div class="persona-selector">
+        <button class="persona-chip active" data-persona="shopper">🛍️ Shopper</button>
+        <button class="persona-chip" data-persona="quick">⚡ Quick Help</button>
+        <button class="persona-chip" data-persona="deal">🏷️ Deal Hunter</button>
+      </div>
+    </div>
+
+    <div id="chatBody" style="display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;position:relative">
+      <div class="chat-messages" id="messagesContainer"></div>
+      <div class="quick-replies" id="quickReplies"></div>
+      <div class="rating-widget" id="ratingWidget" style="display:none">
+        <span class="rating-label">Was this helpful?</span>
+        <div class="rating-btns">
+          <button class="rating-btn positive" onclick="handleRating(true)" title="Yes, helpful">👍</button>
+          <button class="rating-btn negative" onclick="handleRating(false)" title="Not helpful">👎</button>
+        </div>
+      </div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <button class="input-btn voice-btn" id="voiceBtn" title="Click to speak">🎙️</button>
+          <button class="input-btn camera-btn" id="cameraBtn" title="Upload product photo for return verification">📸</button>
+          <input type="file" id="imageUploadInput" accept="image/*" capture="environment" style="display:none" />
+          <textarea class="chat-input" id="chatInput" placeholder="Ask me anything… find products, track orders, get deals!" rows="1" maxlength="1000"></textarea>
+          <button class="input-btn send-btn" id="sendBtn" title="Send message">➤</button>
+        </div>
+        <div class="input-footer">
+          <span class="char-counter" id="charCounter">0 / 1000</span>
+          <span class="mood-indicator" id="moodText">😊 Ready to help</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/store.js?v=12"></script>
+<script src="js/gemini.js?v=9"></script>
+<script src="js/voice.js?v=9"></script>
+<script src="js/proactive.js?v=9"></script>
+<script src="js/chatbot.js?v=11"></script>
+<script>
+  function handleRating(positive) {
+    const el = document.getElementById('ratingWidget');
+    if (el) el.innerHTML = `<span style="font-size:0.85rem;color:${positive?'#10b981':'#94a3b8'};width:100%;text-align:center">${positive?'🎉 Thanks! Glad I could help.':'😔 Sorry! I will try to do better.'}</span>`;
+  }
+
+  /* Navbar scroll effect */
+  window.addEventListener('scroll', () => {
+    document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 20);
+  });
+</script>
+
+</body>
+</html>

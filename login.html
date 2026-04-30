@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopMind AI — Sign In</title>
+  <meta name="description" content="Sign in to ShopMind AI to access your account, track orders, and enjoy a personalized shopping experience." />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+
+<!-- Animated background -->
+<div class="auth-bg">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <div class="grid-overlay"></div>
+</div>
+
+<div class="auth-container">
+  <div class="auth-card">
+
+    <!-- Logo -->
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🤖</div>
+      <div class="auth-logo-text">Shop<span>Mind</span></div>
+      <div class="auth-logo-sub">AI-Powered Shopping Platform</div>
+    </div>
+
+    <!-- Tab switcher -->
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin" onclick="switchTab('login')">Sign In</button>
+      <button class="auth-tab" id="tabRegister" onclick="switchTab('register')">Create Account</button>
+    </div>
+
+    <!-- ── LOGIN FORM ── -->
+    <form class="auth-form" id="loginForm" onsubmit="handleLogin(event)" autocomplete="on">
+      <div class="form-group">
+        <label class="form-label" for="loginEmail">Email Address</label>
+        <input type="email" class="form-input" id="loginEmail" placeholder="you@example.com" required autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="loginPassword">Password</label>
+        <div class="input-with-toggle">
+          <input type="password" class="form-input" id="loginPassword" placeholder="••••••••" required autocomplete="current-password" />
+          <button type="button" class="input-toggle" onclick="togglePass('loginPassword', this)" title="Show/hide password">👁️</button>
+        </div>
+      </div>
+      <div class="form-options">
+        <label class="checkbox-label">
+          <input type="checkbox" id="rememberMe" />
+          <span class="checkbox-custom"></span>
+          <span>Remember me</span>
+        </label>
+        <a href="#" class="text-link">Forgot password?</a>
+      </div>
+      <div class="form-error" id="loginError" role="alert"></div>
+      <button type="submit" class="auth-btn" id="loginBtn">
+        <span class="btn-text">Sign In</span>
+        <span class="btn-spinner" aria-hidden="true"></span>
+      </button>
+      <div class="auth-hint">
+        <span>🛡️ Admin: <strong>admin@shopmind.ai</strong> / admin123 &nbsp;|&nbsp; 🏷️ Sales: <strong>sales@shopmind.ai</strong> / sales123 &nbsp;|&nbsp; 🚚 Delivery: <strong>delivery@shopmind.ai</strong> / deliver123</span>
+      </div>
+    </form>
+
+    <!-- ── REGISTER FORM ── -->
+    <form class="auth-form hidden" id="registerForm" onsubmit="handleRegister(event)" autocomplete="on">
+      <div class="form-group">
+        <label class="form-label" for="regName">Full Name</label>
+        <input type="text" class="form-input" id="regName" placeholder="Jane Doe" required autocomplete="name" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="regEmail">Email Address</label>
+        <input type="email" class="form-input" id="regEmail" placeholder="you@example.com" required autocomplete="email" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="regPassword">Password</label>
+        <div class="input-with-toggle">
+          <input type="password" class="form-input" id="regPassword" placeholder="Min. 6 characters" required autocomplete="new-password" />
+          <button type="button" class="input-toggle" onclick="togglePass('regPassword', this)" title="Show/hide password">👁️</button>
+        </div>
+        <div class="pass-strength-wrap" id="passStrength"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="regRole">Account Type</label>
+        <select class="form-input" id="regRole" style="cursor:pointer; padding-right:18px;">
+          <option value="customer">Shopper (Customer)</option>
+          <option value="salesman">Apply as Salesman Partner</option>
+          <option value="delivery">Apply as Delivery Partner</option>
+        </select>
+      </div>
+      <div class="form-error" id="registerError" role="alert"></div>
+      <button type="submit" class="auth-btn" id="registerBtn">
+        <span class="btn-text">Create Account</span>
+        <span class="btn-spinner" aria-hidden="true"></span>
+      </button>
+      <p class="auth-terms">
+        By signing up you agree to our <a href="#" class="text-link">Terms of Service</a> and <a href="#" class="text-link">Privacy Policy</a>.
+      </p>
+    </form>
+
+    <!-- Success overlay -->
+    <div class="auth-success" id="authSuccess" style="display:none">
+      <div class="success-icon">✅</div>
+      <div class="success-title">Welcome aboard!</div>
+      <div class="success-sub">Redirecting you now…</div>
+    </div>
+
+  </div>
+
+  <a href="index.html" class="back-link">← Continue browsing as guest</a>
+</div>
+
+<script>
+  /* ── Tab switcher ── */
+  function switchTab(tab) {
+    document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+    document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+    document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+    document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+    clearErrors();
+  }
+  function clearErrors() {
+    document.getElementById('loginError').textContent = '';
+    document.getElementById('registerError').textContent = '';
+  }
+
+  /* ── Password visibility ── */
+  function togglePass(id, btn) {
+    const inp = document.getElementById(id);
+    if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+    else { inp.type = 'password'; btn.textContent = '👁️'; }
+  }
+
+  /* ── Loading state ── */
+  function setLoading(btnId, loading) {
+    const btn = document.getElementById(btnId);
+    btn.disabled = loading;
+    btn.classList.toggle('loading', loading);
+  }
+
+  /* ── Error display ── */
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.classList.toggle('visible', !!msg);
+  }
+
+  /* ── Show success splash ── */
+  function showSuccess(msg) {
+    const s = document.getElementById('authSuccess');
+    s.querySelector('.success-sub').textContent = msg || 'Redirecting you now…';
+    s.style.display = 'flex';
+  }
+
+  /* ── Login ── */
+  async function handleLogin(e) {
+    e.preventDefault();
+    showError('loginError', '');
+    setLoading('loginBtn', true);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('loginEmail').value.trim(),
+          password: document.getElementById('loginPassword').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { showError('loginError', data.error || 'Login failed. Please try again.'); return; }
+      localStorage.setItem('sm_token', data.token);
+      localStorage.setItem('sm_user', JSON.stringify(data.user));
+      const roleMap = { admin: 'admin.html', salesman: 'salesman.html', delivery: 'delivery.html' };
+      const dest = roleMap[data.user.role] || 'index.html';
+      const greetMap = { admin: 'Welcome back, Admin! Loading dashboard…', salesman: `Welcome, ${data.user.name}! Loading Salesman Portal…`, delivery: `Welcome, ${data.user.name}! Loading Delivery Portal…` };
+      showSuccess(greetMap[data.user.role] || `Welcome back, ${data.user.name}!`);
+      setTimeout(() => { window.location.href = dest; }, 1200);
+    } catch (_) {
+      showError('loginError', 'Connection error — is the server running?');
+    } finally { setLoading('loginBtn', false); }
+  }
+
+  /* ── Register ── */
+  async function handleRegister(e) {
+    e.preventDefault();
+    showError('registerError', '');
+    const password = document.getElementById('regPassword').value;
+    if (password.length < 6) { showError('registerError', 'Password must be at least 6 characters.'); return; }
+    setLoading('registerBtn', true);
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('regName').value.trim(),
+          email: document.getElementById('regEmail').value.trim(),
+          password,
+          requestedRole: document.getElementById('regRole') ? document.getElementById('regRole').value : 'customer'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { showError('registerError', data.error || 'Registration failed. Please try again.'); return; }
+      
+      if (data.pending) {
+        showSuccess(data.message || 'Application submitted! Pending admin approval.');
+        setTimeout(() => { switchTab('login'); document.getElementById('authSuccess').style.display='none'; }, 2500);
+        return;
+      }
+
+      localStorage.setItem('sm_token', data.token);
+      localStorage.setItem('sm_user', JSON.stringify(data.user));
+      showSuccess(`Account created! Welcome, ${data.user.name} 🎉`);
+      setTimeout(() => { window.location.href = 'index.html'; }, 1400);
+    } catch (_) {
+      showError('registerError', 'Connection error — is the server running?');
+    } finally { setLoading('registerBtn', false); }
+  }
+
+  /* ── Password strength ── */
+  document.addEventListener('DOMContentLoaded', () => {
+    const passEl = document.getElementById('regPassword');
+    const strengthEl = document.getElementById('passStrength');
+    passEl?.addEventListener('input', () => {
+      const v = passEl.value;
+      if (!v) { strengthEl.innerHTML = ''; return; }
+      let s = 0;
+      if (v.length >= 6) s++;
+      if (v.length >= 10) s++;
+      if (/[A-Z]/.test(v)) s++;
+      if (/[0-9]/.test(v)) s++;
+      if (/[^A-Za-z0-9]/.test(v)) s++;
+      const labels = ['', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
+      const colors = ['', '#ef4444', '#f59e0b', '#eab308', '#10b981', '#06b6d4'];
+      strengthEl.innerHTML = `<div class="strength-bar"><div class="strength-fill" style="width:${s*20}%;background:${colors[s]}"></div></div><span class="strength-label" style="color:${colors[s]}">${labels[s]}</span>`;
+    });
+
+    /* Auto-redirect if already logged in */
+    const user = JSON.parse(localStorage.getItem('sm_user') || 'null');
+    const token = localStorage.getItem('sm_token');
+    if (user && token) {
+      const roleMap = { admin: 'admin.html', salesman: 'salesman.html', delivery: 'delivery.html' };
+      window.location.href = roleMap[user.role] || 'index.html';
+    }
+  });
+</script>
+
+</body>
+</html>
